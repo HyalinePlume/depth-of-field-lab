@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>景深实验室 · GAMES101 第 19 讲</title>
+  <meta name="description" content="调节焦距、光圈值、对焦距离和容许弥散圆，观察薄透镜光路、景深与焦深，比较精确值与近似值。">
+  <link rel="icon" href="aperture.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script src="optics.js" defer></script>
+  <script src="diagram.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <img src="aperture.svg" width="38" height="38" alt="">
+      <h1>景深实验室</h1>
+      <span class="course">GAMES101 <span>·</span> 第 19 讲</span>
+      <nav>
+        <button id="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.7 2.5c-1.2.8-1.7 1.2-1.7 2.5M12 17h.01"/></svg>帮助</button>
+        <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4v5h5M4 9a8.5 8.5 0 1 1 1 8"/></svg>重置</button>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>请启用 JavaScript 以操作光路图。</noscript>
+    <section class="stage" aria-label="薄透镜光路图">
+      <div class="toolbar">
+        <h2>光路图</h2>
+        <div class="legend">
+          <span><i class="ray"></i>边缘光线</span>
+          <span><i class="zone"></i>清晰范围</span>
+          <span><i class="stop"></i>光圈边缘</span>
+        </div>
+        <div class="options">
+          <label><input type="checkbox" id="guides" checked>辅助线</label>
+          <label><input type="checkbox" id="labels" checked>标注</label>
+          <button id="expand" aria-label="放大光路图" title="放大光路图" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="plot">
+        <svg id="diagram" role="img" aria-label="薄透镜光路图"></svg>
+        <p id="warning" role="status" hidden></p>
+      </div>
+    </section>
+    <div class="bench">
+      <section class="parameters" aria-labelledby="controls-title">
+        <div class="section-head">
+          <h2 id="controls-title">镜头参数</h2>
+          <select id="preset" aria-label="实验预设">
+            <option value="original">课件默认</option>
+            <option value="video">课堂演示</option>
+            <option value="hyper">超焦距</option>
+            <option value="photo">人像摄影</option>
+            <option value="custom" disabled>自定义</option>
+          </select>
+        </div>
+        <div id="controls"></div>
+        <div id="feedback" role="status"></div>
+      </section>
+      <section class="results" aria-labelledby="results-title">
+        <div class="section-head">
+          <h2 id="results-title">景深计算</h2>
+          <button id="math">查看公式<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+        <div class="comparison" aria-live="polite" aria-atomic="true">
+          <div>精确景深<strong id="depth"></strong></div>
+          <div>近似景深<strong id="estimate"></strong></div>
+          <div class="fraction" aria-label="近似景深公式，2 N C U 的平方除以 f 的平方"><span>2<i>NCU</i>²</span><span><i>f</i> ²</span></div>
+        </div>
+        <dl>
+          <div><dt>近界</dt><dd id="near"></dd></div>
+          <div><dt>远界</dt><dd id="far"></dd></div>
+          <div><dt>超焦距</dt><dd id="H"></dd></div>
+        </dl>
+      </section>
+    </div>
+    <footer>
+      <span>参考 <a href="https://graphics.stanford.edu/courses/cs178/applets/dof.html" target="_blank" rel="noopener">Stanford CS178</a> 景深演示，独立中文复刻</span>
+      <div>
+        <a href="https://www.bilibili.com/video/BV1X7411F744/?p=19&amp;t=4440" target="_blank" rel="noopener">课程视频</a>
+        <a href="https://sites.cs.ucsb.edu/~lingqi/teaching/resources/GAMES101_Lecture_19.pdf#page=61" target="_blank" rel="noopener">讲义</a>
+        <a href="https://github.com/HyalinePlume/depth-of-field-lab" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </footer>
+  </main>
+  <dialog aria-labelledby="dialog-title">
+    <div class="section-head">
+      <h2 id="dialog-title">实验帮助</h2>
+      <button id="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <article id="manual">
+      <h3>怎样读图？</h3>
+      <p>光从左向右传播。左侧深色竖线位于对焦平面，右侧深色竖线表示传感器上允许的最大弥散圆直径 C。穿过透镜中心的两条细线连接这对共轭线段。F 和 F′ 是前、后焦点。</p>
+      <p>红线连接光圈边缘和线段两端。左侧粉色区域在光轴上覆盖的距离是<strong>景深</strong>。这段范围内的轴上物点在传感器上形成的光斑直径不超过 C。右侧粉色区域表示允许的像点位置，沿用原演示的“焦深”标注。</p>
+      <h3>试一试</h3>
+      <ul>
+        <li>拖动滑杆或输入数值，按回车确认。重置可恢复课件初始状态。选择“课堂演示”可从视频约 1:14:00 的状态开始。</li>
+        <li>保持其余参数不变，增大光圈值 N，孔径缩小，景深变大。缩短焦距 f、增大对焦距离 U 或放宽 C 也能扩大景深。</li>
+        <li>选择“超焦距”，此时从半个超焦距到无穷远都满足清晰条件。再减小 U，观察远界如何回到有限距离。</li>
+        <li>默认的 f/0.5 和 20 mm 用来放大图示效果。“人像摄影”使用 0.03 mm，菱形可能细到看不清，请结合读数判断。</li>
+      </ul>
+      <p>图中距离从透镜算起。为方便观察，纵横方向可用不同的比例，物像两侧比例不同时会在图上注明。箭头表示范围超出画面，∞ 才表示无穷远。</p>
+    </article>
+    <article id="equations" hidden>
+      <h3>薄透镜成像</h3>
+      <p>长度单位均为毫米。焦距为 f，光圈值为 N，孔径直径 A = f/N。对焦距离 U 大于 f 时，传感器位于像距 V = fU/(U − f) 处。对距透镜 z 的轴上物点，有</p>
+      <p class="equation">c(z) = A V |1/z − 1/U|</p>
+      <p>令容许弥散圆直径为 C，解 c(z) ≤ C。记 q = NC(U − f)/f²，可得</p>
+      <p class="equation">近界 = U/(1 + q)<br>远界 = U/(1 − q)　(q &lt; 1)<br>景深 = 远界 − 近界</p>
+      <p>当 U 达到或超过超焦距 H = f + f²/(NC)，远界为无穷远。C = 0 时，只有对焦面满足条件。</p>
+      <h3>为什么会有两个数值？</h3>
+      <p>有限景深为 2Uq/(1 − q²)。在 U 远大于 f 且 q 远小于 1 时，可近似为 2NCU²/f²。微距或接近超焦距时，近似值可能偏差很大。</p>
+      <p>第 62 页截图给出的默认景深为 73 mm。代入第 61 页公式，近界为 163.64 mm，远界为 257.14 mm，景深约 93.51 mm。本图使用后者，近似值为 142.22 mm。</p>
+      <h3>像方范围与适用条件</h3>
+      <p>固定传感器，像方实会聚点到透镜的距离范围为 V/(1 + C/A) 至 V/(1 − C/A)。当 C ≥ A，右端无上界，物方近界可进入焦距以内，此时也按传感器上的几何光斑判定。这里的像方范围与固定物体、移动传感器的容差不同。</p>
+      <p>模型假定理想薄透镜和圆形光圈，忽略衍射、像差和瞳孔倍率变化。极端参数仅作几何演示。</p>
+    </article>
+  </dialog>
+</body>
+</html>
