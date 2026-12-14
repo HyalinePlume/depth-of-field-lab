@@ -45,6 +45,7 @@
         <svg id="diagram" role="img" aria-label="薄透镜光路图"></svg>
         <p id="warning" role="status" hidden></p>
       </div>
+      <svg id="ruler" role="img" aria-label="光轴距离，单位毫米。薄透镜处为零，左正右负。"></svg>
     </section>
     <div class="bench">
       <section class="parameters" aria-labelledby="controls-title">
@@ -55,11 +56,15 @@
             <option value="video">课堂演示</option>
             <option value="hyper">超焦距</option>
             <option value="photo">人像摄影</option>
-            <option value="custom" disabled>自定义</option>
+            <option value="custom">自定义</option>
           </select>
         </div>
         <div id="controls"></div>
         <div id="feedback" role="status"></div>
+        <div id="alert" role="status" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.7-3Z"/><path d="M12 9v5m0 3h.01"/></svg>
+          <div><strong>数据趋于极端，公式已不能近似准确</strong><div id="cause"></div></div>
+        </div>
       </section>
       <section class="results" aria-labelledby="results-title">
         <div class="section-head">
@@ -69,7 +74,9 @@
         <div class="comparison" aria-live="polite" aria-atomic="true">
           <div>精确景深<strong id="depth"></strong></div>
           <div>近似景深<strong id="estimate"></strong></div>
-          <div class="fraction" aria-label="近似景深公式，2 N C U 的平方除以 f 的平方"><span>2<i>NCU</i>²</span><span><i>f</i> ²</span></div>
+          <div class="fraction" aria-label="近似景深公式">
+            <span data-tex="\displaystyle \frac{2NCU^2}{f^2}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mfrac><mrow><mn>2</mn><mi>N</mi><mi>C</mi><msup><mi>U</mi><mn>2</mn></msup></mrow><msup><mi>f</mi><mn>2</mn></msup></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \frac{2NCU^2}{f^2}</annotation></semantics></math></span>
+          </div>
         </div>
         <dl>
           <div><dt>近界</dt><dd id="near"></dd></div>
@@ -96,27 +103,60 @@
       <h3>怎样读图？</h3>
       <p>光从左向右传播。左侧深色竖线位于对焦平面，右侧深色竖线表示传感器上允许的最大弥散圆直径 C。穿过透镜中心的两条细线连接这对共轭线段。F 和 F′ 是前、后焦点。</p>
       <p>红线连接光圈边缘和线段两端。左侧粉色区域在光轴上覆盖的距离是<strong>景深</strong>。这段范围内的轴上物点在传感器上形成的光斑直径不超过 C。右侧粉色区域表示允许的像点位置，沿用原演示的“焦深”标注。</p>
+      <p>标尺以薄透镜为原点，向左为正，向右为负，单位为毫米。每个大格分为五小格。两个三角标记分别对准对焦平面和传感器。计算公式里的物距和像距取距离的正值。</p>
       <h3>试一试</h3>
       <ul>
         <li>拖动滑杆或输入数值，按回车确认。重置可恢复课件初始状态。选择“课堂演示”可从视频约 1:14:00 的状态开始。</li>
+        <li>手动修改的四个参数会保存在当前浏览器。切换预设或重置后，选择“自定义”可取回上一次的设置。若浏览器禁止本地存储，设置只保留到本页关闭或刷新。</li>
         <li>保持其余参数不变，增大光圈值 N，孔径缩小，景深变大。缩短焦距 f、增大对焦距离 U 或放宽 C 也能扩大景深。</li>
         <li>选择“超焦距”，此时从半个超焦距到无穷远都满足清晰条件。再减小 U，观察远界如何回到有限距离。</li>
         <li>默认的 f/0.5 和 20 mm 用来放大图示效果。“人像摄影”使用 0.03 mm，菱形可能细到看不清，请结合读数判断。</li>
       </ul>
-      <p>图中距离从透镜算起。为方便观察，纵横方向可用不同的比例，物像两侧比例不同时会在图上注明。箭头表示范围超出画面，∞ 才表示无穷远。</p>
+      <p>纵横方向可用不同的比例，物像两侧比例不同时会在图上注明。箭头表示范围超出画面，∞ 才表示无穷远。</p>
+      <h3>为什么滑杆变红？</h3>
+      <p>四个参数共同决定近似公式的误差。当相对误差超过 5%、景深无穷大或无法对焦成实像时，滑杆会变红。默认课件特意放大了孔径和弥散圆，可以切换到“人像摄影”对比。点击“查看公式”了解判定方法。</p>
     </article>
     <article id="equations" hidden>
       <h3>薄透镜成像</h3>
-      <p>长度单位均为毫米。焦距为 f，光圈值为 N，孔径直径 A = f/N。对焦距离 U 大于 f 时，传感器位于像距 V = fU/(U − f) 处。对距透镜 z 的轴上物点，有</p>
-      <p class="equation">c(z) = A V |1/z − 1/U|</p>
-      <p>令容许弥散圆直径为 C，解 c(z) ≤ C。记 q = NC(U − f)/f²，可得</p>
-      <p class="equation">近界 = U/(1 + q)<br>远界 = U/(1 − q)　(q &lt; 1)<br>景深 = 远界 − 近界</p>
-      <p>当 U 达到或超过超焦距 H = f + f²/(NC)，远界为无穷远。C = 0 时，只有对焦面满足条件。</p>
-      <h3>为什么会有两个数值？</h3>
-      <p>有限景深为 2Uq/(1 − q²)。在 U 远大于 f 且 q 远小于 1 时，可近似为 2NCU²/f²。微距或接近超焦距时，近似值可能偏差很大。</p>
+      <p>长度以毫米为单位。焦距为 f，光圈值为 N。对焦距离 U 大于焦距时，孔径直径 A 和像距 V 分别为</p>
+      <div class="equation">
+        <span data-tex="\displaystyle A=\frac{f}{N}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>A</mi><mo>=</mo><mfrac><mi>f</mi><mi>N</mi></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle A=\frac{f}{N}</annotation></semantics></math></span>
+        <span data-tex="\displaystyle V=\frac{fU}{U-f}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>V</mi><mo>=</mo><mfrac><mrow><mi>f</mi><mi>U</mi></mrow><mrow><mi>U</mi><mo>−</mo><mi>f</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle V=\frac{fU}{U-f}</annotation></semantics></math></span>
+      </div>
+      <p>距透镜 z 的轴上物点，在传感器上形成的光斑直径不能超过容许弥散圆直径 C。</p>
+      <div class="equation">
+        <span data-tex="\displaystyle c(z)=AV\left|\frac{1}{z}-\frac{1}{U}\right|\le C"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>c</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo><mo>=</mo><mi>A</mi><mi>V</mi><mrow><mo fence="true">∣</mo><mfrac><mn>1</mn><mi>z</mi></mfrac><mo>−</mo><mfrac><mn>1</mn><mi>U</mi></mfrac><mo fence="true">∣</mo></mrow><mo>≤</mo><mi>C</mi></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle c(z)=AV\left|\frac{1}{z}-\frac{1}{U}\right|\le C</annotation></semantics></math></span>
+      </div>
+      <h3>近界、远界与超焦距</h3>
+      <p>用无量纲参数 q 表示四个参数的共同作用。C 大于零时，超焦距为 H。</p>
+      <div class="equation">
+        <span data-tex="\displaystyle q=\frac{NC(U-f)}{f^2}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>q</mi><mo>=</mo><mfrac><mrow><mi>N</mi><mi>C</mi><mo stretchy="false">(</mo><mi>U</mi><mo>−</mo><mi>f</mi><mo stretchy="false">)</mo></mrow><msup><mi>f</mi><mn>2</mn></msup></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle q=\frac{NC(U-f)}{f^2}</annotation></semantics></math></span>
+        <span data-tex="\displaystyle H=f+\frac{f^2}{NC}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>H</mi><mo>=</mo><mi>f</mi><mo>+</mo><mfrac><msup><mi>f</mi><mn>2</mn></msup><mrow><mi>N</mi><mi>C</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle H=f+\frac{f^2}{NC}</annotation></semantics></math></span>
+      </div>
+      <p>当 q 小于 1 时，近界和远界分别为</p>
+      <div class="equation">
+        <span data-tex="\displaystyle D_{\mathrm{near}}=\frac{U}{1+q}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><msub><mi>D</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">r</mi></mrow></msub><mo>=</mo><mfrac><mi>U</mi><mrow><mn>1</mn><mo>+</mo><mi>q</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle D_{\mathrm{near}}=\frac{U}{1+q}</annotation></semantics></math></span>
+        <span data-tex="\displaystyle D_{\mathrm{far}}=\frac{U}{1-q}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><msub><mi>D</mi><mrow><mi mathvariant="normal">f</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">r</mi></mrow></msub><mo>=</mo><mfrac><mi>U</mi><mrow><mn>1</mn><mo>−</mo><mi>q</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle D_{\mathrm{far}}=\frac{U}{1-q}</annotation></semantics></math></span>
+      </div>
+      <p>当 U 达到或超过 H，近界公式仍成立，远界为无穷远。当 C 为零，只有对焦面满足条件，两种景深均为零。</p>
+      <h3>精确景深与近似景深</h3>
+      <p>有限景深 D 等于远界减去近界。当 U 远大于 f 且 q 远小于 1，可用下式中的近似值估算。</p>
+      <div class="equation">
+        <span data-tex="\displaystyle D=\frac{2Uq}{1-q^2}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>D</mi><mo>=</mo><mfrac><mrow><mn>2</mn><mi>U</mi><mi>q</mi></mrow><mrow><mn>1</mn><mo>−</mo><msup><mi>q</mi><mn>2</mn></msup></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle D=\frac{2Uq}{1-q^2}</annotation></semantics></math></span>
+        <span data-tex="\displaystyle D_{\mathrm{approx}}=\frac{2NCU^2}{f^2}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><msub><mi>D</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">x</mi></mrow></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>N</mi><mi>C</mi><msup><mi>U</mi><mn>2</mn></msup></mrow><msup><mi>f</mi><mn>2</mn></msup></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle D_{\mathrm{approx}}=\frac{2NCU^2}{f^2}</annotation></semantics></math></span>
+      </div>
+      <p>对有限且非零的景深，用未舍入的精确值作分母，得到带符号的相对误差。</p>
+      <div class="equation">
+        <span data-tex="\displaystyle \varepsilon=\frac{D_{\mathrm{approx}}-D}{D}=\frac{f-Uq^2}{U-f}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>ε</mi><mo>=</mo><mfrac><mrow><msub><mi>D</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">x</mi></mrow></msub><mo>−</mo><mi>D</mi></mrow><mi>D</mi></mfrac><mo>=</mo><mfrac><mrow><mi>f</mi><mo>−</mo><mi>U</mi><msup><mi>q</mi><mn>2</mn></msup></mrow><mrow><mi>U</mi><mo>−</mo><mi>f</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \varepsilon=\frac{D_{\mathrm{approx}}-D}{D}=\frac{f-Uq^2}{U-f}</annotation></semantics></math></span>
+      </div>
+      <p>正值代表高估，负值代表低估。误差绝对值超过 5% 时，四条滑杆一起变红。5% 是本实验选取的容差。景深无限大或无法对焦成实像时，近似公式不适用，直接提示。</p>
       <p>第 62 页截图给出的默认景深为 73 mm。代入第 61 页公式，近界为 163.64 mm，远界为 257.14 mm，景深约 93.51 mm。本图使用后者，近似值为 142.22 mm。</p>
       <h3>像方范围与适用条件</h3>
-      <p>固定传感器，像方实会聚点到透镜的距离范围为 V/(1 + C/A) 至 V/(1 − C/A)。当 C ≥ A，右端无上界，物方近界可进入焦距以内，此时也按传感器上的几何光斑判定。这里的像方范围与固定物体、移动传感器的容差不同。</p>
+      <p>固定传感器，弥散圆直径小于孔径时，像方实会聚点距透镜的范围为</p>
+      <div class="equation">
+        <span data-tex="\displaystyle \frac{V}{1+C/A}\le v\le\frac{V}{1-C/A}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mfrac><mi>V</mi><mrow><mn>1</mn><mo>+</mo><mi>C</mi><mi mathvariant="normal">/</mi><mi>A</mi></mrow></mfrac><mo>≤</mo><mi>v</mi><mo>≤</mo><mfrac><mi>V</mi><mrow><mn>1</mn><mo>−</mo><mi>C</mi><mi mathvariant="normal">/</mi><mi>A</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \frac{V}{1+C/A}\le v\le\frac{V}{1-C/A}</annotation></semantics></math></span>
+      </div>
+      <p>当 C 大于或等于 A，右端无上界，物方近界可进入焦距以内，此时也按传感器上的几何光斑判定。这里的像方范围与固定物体、移动传感器的容差不同。</p>
       <p>模型假定理想薄透镜和圆形光圈，忽略衍射、像差和瞳孔倍率变化。极端参数仅作几何演示。</p>
     </article>
   </dialog>

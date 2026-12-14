@@ -14,6 +14,45 @@ const fields = [
   { key:"C", title:"容许弥散圆", min:0, max:100 }
 ];
 let state, model;
+const storageKey = "depth-of-field-lab.custom.v1";
+function readCustom() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    if (fields.every(({ key, min, max }) =>
+      Number.isFinite(saved?.[key]) && saved[key] >= min && saved[key] <= max)) {
+      return Object.fromEntries(fields.map(({ key }) => [key, saved[key]]));
+    }
+  } catch { /* 隐私模式或缓存损坏时仍可在本页使用自定义预设。 */ }
+  return { ...presets.original };
+}
+presets.custom = readCustom();
+
+function saveCustom() {
+  presets.custom = { ...state };
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(presets.custom));
+  } catch { /* 浏览器禁用本地存储时，保留内存副本。 */ }
+}
+
+function updateAlert() {
+  const { extreme, reason, error } = assessApproximation(model);
+  document.querySelector(".parameters").classList.toggle("extreme", extreme);
+  get("alert").hidden = !extreme;
+  if (!extreme) return;
+  const cause = get("cause");
+  if (reason === "no-image") {
+    cause.textContent = "对焦距离 U 必须大于焦距 f，当前无法在有限距离成实像。";
+  } else if (reason === "infinite") {
+    cause.textContent = "对焦距离已达到或超过超焦距。远界为无穷远，有限近似值不适用。";
+  } else {
+    const pct = Math.abs(error) * 100;
+    const amount = pct > 1e5 ? pct.toExponential(2) : pct.toFixed(2);
+    const explanation = error > 0
+      ? "对焦距离 U 相对焦距 f 偏短，近似值偏高"
+      : "远界外移，可减小光圈值 N 或弥散圆 C。近似值偏低";
+    cause.textContent = explanation + "约 " + amount + "%（容差 " + ERROR_LIMIT * 100 + "%）。";
+  }
+}
 
 function measurement(value, rich=false) {
   if (value == null) return "—";
@@ -25,11 +64,12 @@ function measurement(value, rich=false) {
 }
 
 function draw() {
-  drawDiagram(get("diagram"), model, get("guides").checked, get("labels").checked);
+  drawDiagram(get("diagram"), get("ruler"), model, get("guides").checked, get("labels").checked);
 }
 
 function render() {
   model = state.U > state.f ? calculateOptics(state) : null;
+  updateAlert();
   const warning = get("warning");
   warning.hidden = !!model;
   warning.textContent = model ? "" : state.U === state.f
@@ -77,10 +117,15 @@ for (const field of fields) {
     input.setAttribute("aria-invalid", "false");
   };
   function change(value) {
+    if (state[key] === value) {
+      field.sync();
+      get("feedback").textContent = "";
+      return;
+    }
     state[key] = value;
     get("feedback").textContent = "";
-    get("preset").value = Object.keys(presets).find(name =>
-      fields.every(f => presets[name][f.key] === state[f.key])) || "custom";
+    get("preset").value = "custom";
+    saveCustom();
     field.sync();
     render();
   }
@@ -103,7 +148,7 @@ for (const field of fields) {
       get("feedback").textContent = `${title}超出范围（${min} 至 ${max}），已恢复原值。`;
       return;
     }
-    if (key === "U") field.span = value > 600 ? Math.min(max, Math.ceil(value / 500) * 1000) : 600;
+    if (key === "U" && value !== state.U) field.span = distanceSpan(value);
     change(value);
   });
   input.addEventListener("keydown", event => {
@@ -112,11 +157,15 @@ for (const field of fields) {
   });
 }
 
+function distanceSpan(distance) {
+  return distance > 600 ? Math.min(100000, Math.ceil(distance / 500) * 1000) : 600;
+}
+
 function loadPreset(name) {
   state = { ...presets[name] };
   get("preset").value = name;
   get("feedback").textContent = "";
-  fields.find(f => f.key === "U").span = state.U > 600 ? 5000 : 600;
+  fields.find(f => f.key === "U").span = name === "photo" ? 5000 : distanceSpan(state.U);
   fields.forEach(field => field.sync());
   render();
 }

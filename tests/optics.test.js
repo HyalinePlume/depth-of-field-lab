@@ -2,6 +2,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const optics = require("../optics.js");
+const { assessApproximation, ERROR_LIMIT } = optics;
 
 const demo = { f:75, N:0.5, U:200, C:20 };
 function close(actual, expected, tolerance=1e-9) {
@@ -67,6 +68,15 @@ test("独立追迹边缘光线，核对物方边界、像方边界及共轭关�
   for (const U of [f+1, f*1.25, f*2, 400, 600, 2000, 100000])
   for (const C of [.01,.03,.1,1,20,100]) {
     const m = optics({f,N,U,C});
+    const verdict = assessApproximation(m);
+    if (Number.isFinite(m.depth)) {
+      const direct = (m.estimate - m.depth) / m.depth;
+      close(verdict.error, direct);
+      assert.equal(verdict.extreme, Math.abs(direct) > ERROR_LIMIT + 1e-12);
+    } else {
+      assert.equal(verdict.reason,"infinite");
+      assert.equal(verdict.extreme,true);
+    }
     const y = f / (2*N);
     // 高度 y 处的入射斜率为 y/z，理想薄透镜使它减少 y/f。
     const diameter = z => 2 * Math.abs(y + m.V * (y/z - y/f));
@@ -93,4 +103,26 @@ test("独立追迹边缘光线，核对物方边界、像方边界及共轭关�
 test("常见拍摄距离下近似值趋近精确值", () => {
   const m = optics({ f:50, N:2, U:2500, C:.01 });
   assert.ok(Math.abs(m.estimate/m.depth - 1) < .025);
+});
+
+test("5% 容差区分过高与过低，边界不报警", () => {
+  // f / U = 0.2，q = C / 5，代入带符号误差。
+  const evaluate = C => assessApproximation(optics({f:20, U:100, N:1, C}));
+  assert.equal(ERROR_LIMIT, .05);
+  for (const C of [2, Math.sqrt(6)]) {
+    close(Math.abs(evaluate(C).error), .05);
+    assert.equal(evaluate(C).extreme, false);
+  }
+  assert.equal(evaluate(1.999).reason, "near");
+  assert.equal(evaluate(2.001).reason, "ok");
+  assert.equal(evaluate(2.449).reason, "ok");
+  assert.equal(evaluate(2.45).reason, "far");
+  assert.equal(assessApproximation(optics(demo)).reason, "near");
+  assert.equal(assessApproximation(optics({f:50,N:1.8,U:2000,C:.03})).extreme, false);
+});
+
+test("零景深、无穷远和无实像时不做百分比除法", () => {
+  assert.deepEqual(assessApproximation(optics({...demo,C:0})), {extreme:false, reason:"zero", error:null});
+  assert.deepEqual(assessApproximation(optics({...demo,f:50,U:300})), {extreme:true, reason:"infinite", error:null});
+  assert.deepEqual(assessApproximation(null), {extreme:true, reason:"no-image", error:null});
 });

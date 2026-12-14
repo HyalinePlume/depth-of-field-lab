@@ -44,7 +44,7 @@ h2 { font-size: 17px; font-weight: 650; letter-spacing: .02em }
 .toolbar { padding: 0 19px 0 26px; height: 58px; border-bottom: 1px solid #e6edef }
 .legend { margin-left: 24px; gap: 20px; font-size: 13px; color: var(--sub) }
 .legend span,.options label { display: flex; align-items: center; gap: 7px }
-.legend i { width: 18px; height: 2px; background: #ea6257; border-radius: 3px }
+.legend i { width: 18px; height: 2px; background: rgb(227 64 52 / .6); border-radius: 3px }
 .legend .zone { height: 11px; width: 16px; background: #ffc2c7; border: 1px solid #ee959e }
 .legend .stop { height: 4px; background: #6351b3 }
 .options { font-size: 13px; gap: 18px }
@@ -56,12 +56,17 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0 }
   position: relative; height: clamp(315px, 44vh, 480px);
   background: radial-gradient(#dce5e9 .8px,transparent 1px) center / 20px 20px, #fcfdfe;
 }
-.expanded .plot { height: calc(100svh - 72px) }
+.expanded .plot { height: max(180px, calc(100svh - 104px)) }
+#ruler {
+  width: 100%; height: 36px; display: block; background: #f8fafb; border-top: 1px solid #c5d4da;
+  fill: #4c626e; text-anchor: middle; font-size: 12px; font-variant-numeric: tabular-nums;
+}
+#ruler:empty { display: none }
 #diagram { width: 100%; height: 100%; display: block; overflow: hidden }
 #diagram text { text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #fcfdfe; stroke-width: 5; stroke-linejoin: round }
 #warning { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 86%; line-height: 2; text-align: center }
-.bench { margin-top: 18px; display: grid; grid-template-columns: 55% 45%; padding: 23px 0 22px }
-.bench section { min-width: 0; padding-inline: clamp(20px, 2.45vw, 36px) }
+.bench { margin-top: 18px; display: grid; grid-template-columns: 55% 45%; overflow: hidden }
+.bench section { min-width: 0; padding: 21px clamp(20px, 2.45vw, 36px) }
 .section-head { justify-content: space-between; min-height: 34px }
 select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); background: white }
 #controls { margin-top: 15px; display: grid; gap: 9px }
@@ -78,6 +83,18 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); back
 .field.f-number:focus-within input { flex-grow: 1 }
 .field:has(:invalid) { border-color: #b83133 }
 #feedback:not(:empty) { font-size: 13px; color: #994119; padding-top: 7px }
+.parameters.extreme { background: #fff5f4 }
+.extreme input[type=range] {
+  --teal: #c43736;
+  --track: linear-gradient(to right, #c43736 var(--fill), #ef9996 var(--fill));
+  --knob: #ce3835;
+  --focus: #9f2825;
+}
+.extreme .field { background: #fff; border-color: #e7cdcb }
+.extreme .field:focus-within { border-color: #bd5651; box-shadow: 0 0 0 2px #ffddda }
+#alert:not([hidden]) { display: flex; align-items: flex-start; gap: 8px; color: #a22826; font-size: 13px; margin-top: 13px }
+#alert svg { flex: none; margin-top: 1px; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round }
+#cause { color: #834342; margin-top: 2px }
 input[type=range] {
   --track: linear-gradient(to right, var(--teal) var(--fill), #dce5e8 var(--fill));
   appearance: none; min-width: 0; width: 100%; margin: 0; height: 34px; background: transparent;
@@ -87,6 +104,8 @@ input[type=range]::-moz-range-track { height: 5px; border-radius: 5px; backgroun
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: white; border: 3px solid var(--teal); margin-top: -5.5px; box-shadow: 0 1px 3px #003a3026 }
 input[type=range]::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: white; border: 3px solid var(--teal) }
 input[type=range]:hover { --teal: #059687 }
+.extreme input[type=range]::-webkit-slider-thumb { border-color: #fff; background: var(--knob); box-shadow: 0 0 0 1px var(--knob) }
+.extreme input[type=range]::-moz-range-thumb { border-color: #fff; background: var(--knob); box-shadow: 0 0 0 1px var(--knob) }
 .results { border-left: 1px solid var(--line) }
 #math { color: var(--teal); font-size: 13px; gap: 4px; padding: 6px; margin-right: -6px }
 #math svg { width: 14px; height: 14px }
@@ -95,9 +114,8 @@ input[type=range]:hover { --teal: #059687 }
 .comparison strong { display: block; font: 600 clamp(22px, 2.25vw, 34px)/1.3 "Segoe UI",sans-serif; color: var(--teal); margin-top: 4px; letter-spacing: -.02em }
 #estimate { color: var(--ink) }
 small { font: 400 13px "Segoe UI",sans-serif; color: var(--sub); letter-spacing: 0; margin-left: 4px }
-.fraction { display: grid; align-self: end; margin: 0 5px 3px 0; text-align: center; font: 21px/1.2 Georgia,serif; color: #405562 }
-.fraction span:first-child { border-bottom: 1px solid; padding: 0 4px 3px }
-.fraction span + span { padding-top: 2px }
+.fraction { margin-right: 4px; font-size: 21px; color: #405562 }
+math { font-family: "Cambria Math", "STIX Two Math", math; font-size: inherit }
 dl { grid-template-columns: repeat(3,1fr); margin-top: 17px; font-size: 13px }
 dd { color: var(--ink); font-size: 17px; font-weight: 600; margin-top: 4px }
 footer { justify-content: space-between; padding: 16px 4px 0; color: var(--sub); font-size: 13px }
@@ -111,7 +129,11 @@ article { padding: 0 27px 25px; line-height: 1.8; color: #374d58 }
 h3 { margin-top: 20px; font-size: 16px; color: var(--ink) }
 p,li { margin-top: 8px }
 ul { margin: 0 0 14px; padding-left: 23px }
-.equation { padding: 10px 15px; border-radius: 6px; background: #eff7f6; color: #145c54 }
+.equation {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 16px 36px;
+  padding: 16px 8px; margin-block: 12px; border-radius: 7px;
+  background: #eff7f6; color: #145c54; font-size: clamp(16px, 4.6vw, 20px);
+}
 @media (max-width: 1030px) {
   .param { grid-template-columns: 108px 1fr 98px }
   .bench { grid-template-columns: 53% 47% }
@@ -141,6 +163,8 @@ ul { margin: 0 0 14px; padding-left: 23px }
   .legend span { gap: 5px }
   .options { gap: 12px }
   .plot { height: clamp(230px,32svh,320px) }
+  .expanded .plot { height: max(160px, calc(100svh - 116px)) }
+  #ruler { font-size: 11px }
   .bench { margin-top: 12px }
   .bench section { padding: 14px 16px 16px }
   #controls { margin-top: 12px; gap: 7px }
@@ -167,9 +191,10 @@ ul { margin: 0 0 14px; padding-left: 23px }
 @media (max-height: 790px) and (min-width: 821px) {
   .bar { min-height: 62px }
   .toolbar { height: 48px }
-  .plot { height: clamp(255px,40vh,320px) }
+  .plot { height: clamp(226px,35vh,286px) }
   main { padding-top: 14px }
-  .bench { margin-top: 12px; padding-block: 15px }
+  .bench { margin-top: 12px }
+  .bench section { padding-block: 14px }
   #controls { gap: 6px; margin-top: 10px }
   .comparison { padding-block: 13px }
 }

@@ -1,10 +1,50 @@
 "use strict";
 
+// 根据像素密度选整数主刻度，每一大格等分为五小格。
+function rulerTicks(scale, extent, mobile) {
+  const digits = Math.ceil(Math.log10(extent / scale + 1));
+  const spacing = Math.max(mobile ? 45 : 65, digits * 7 + 21);
+  const target = spacing / scale;
+  const decade = 10 ** Math.floor(Math.log10(target));
+  const choices = [1, 2, 2.5, 5, 10].map(x => Math.max(1, Math.round(x * decade)));
+  // 零点右侧另有单位 mm，给第一个负刻度及其符号留足宽度。
+  const spaced = choices.filter(step => step * scale >= 34 + 3.8 * digits);
+  const step = (spaced.length ? spaced : choices).reduce((a,b) =>
+    Math.abs(a-target) < Math.abs(b-target) ? a : b);
+  const ticks = [];
+  for (let i = 1; i * step * scale / 5 <= extent; i++) {
+    const distance = i * step / 5;
+    ticks.push({ distance, major: i % 5 === 0 });
+  }
+  return ticks;
+}
+
+function drawRuler(svg, lens, sides, mobile) {
+  const parts = [];
+  for (const side of sides) {
+    for (const { distance, major } of rulerTicks(side.scale, side.end, mobile)) {
+      const x = side.x(distance);
+      parts.push(`<path d="M${x} 0v${major ? 11 : 5}" stroke="${major ? "#617e89" : "#a4b6bc"}"/>`);
+      if (!major) continue;
+      const label = (side.sign < 0 ? "+" : "−") + distance;
+      if (side.end - side.scale * distance > label.length * 3.8 + 3) {
+        parts.push(`<text x="${x}" y="27">${label}</text>`);
+      }
+    }
+    parts.push(`<path d="M${side.x(side.dist)} 9l-4 -9h8Z" fill="#243d4b"/>`);
+  }
+  parts.push(`<path d="M${lens} 0v12" stroke="#08796f" stroke-width="2"/>
+    <text x="${lens}" y="27" fill="#08665e" font-weight="700">0</text>
+    <text x="${lens + 8}" y="27" text-anchor="start" font-size="10">mm</text>`);
+  svg.innerHTML = parts.join("");
+}
+
 // SVG 坐标以光轴为纵向原点。物方在左，像方在右。
-function drawDiagram(svg, model, guides, labels) {
+function drawDiagram(svg, ruler, model, guides, labels) {
   const w = svg.clientWidth, h = svg.clientHeight;
   if (!w || !h || !model) {
     svg.replaceChildren();
+    ruler.replaceChildren();
     return;
   }
   const { f, A, U, V, C, objectBar, near, far, imageLeft, imageRight, depth } = model;
@@ -25,9 +65,9 @@ function drawDiagram(svg, model, guides, labels) {
   const unequal = Math.abs(sx - ix) > 1e-8;
   const parts = [];
   const ink = "#243d4b", sub = "#546b78", pink = "#b43252", teal = "#116e71";
-  const ray = "#e86153";
-  const line = (a,b,c,d,color,width=1,dash="") =>
-    parts.push(`<path d="M${a} ${b} L${c} ${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash || 'none'}"/>`);
+  const ray = "#e34034";
+  const line = (a,b,c,d,color,width=1,dash="",opacity=1) =>
+    parts.push(`<path d="M${a} ${b} L${c} ${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash || 'none'}" stroke-opacity="${opacity}"/>`);
   function text(x,y,str,color=sub,font=size,weight=500) {
     parts.push(`<text x="${x}" y="${y}" fill="${color}" font-size="${font}" font-weight="${weight}">${str}</text>`);
   }
@@ -56,7 +96,7 @@ function drawDiagram(svg, model, guides, labels) {
   line(0,mid,w,mid,"#788b96",1.1);
   if (guides) {
     for (const { x, dist, b, z } of sides) {
-      for (const dir of [1,-1]) line(lens,mid,x(z),mid+dir*b*z/dist,"#de8179",1,"6 4");
+      for (const dir of [1,-1]) line(lens,mid,x(z),mid+dir*b*z/dist,ray,1,"6 4",.45);
     }
   }
 
@@ -77,7 +117,7 @@ function drawDiagram(svg, model, guides, labels) {
       for (const t of [-1,1]) {
         const y0 = mid + dir * stop;
         const yEnd = y0 + dir * (t*b-stop) * z / dist;
-        line(lens,y0,x(z),yEnd,ray,mobile ? 1.35 : 1.85);
+        line(lens,y0,x(z),yEnd,ray,mobile ? 1.5 : 2,"",.60);
       }
     }
   }
@@ -125,4 +165,7 @@ function drawDiagram(svg, model, guides, labels) {
   }
   if (unequal) text(w*.34,21,mobile ? "分侧缩放" : "物像两侧横向比例不同",sub,size-1);
   svg.innerHTML = parts.join("");
+  drawRuler(ruler, lens, sides, mobile);
 }
+
+if (typeof module !== "undefined") module.exports = { rulerTicks, drawDiagram };
