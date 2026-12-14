@@ -16,6 +16,27 @@ test("主刻度为整数，每隔五个小格显示一次，像素密度随视�
   }
 });
 
+test("临界与焦内光路保留物点和标尺，移除传感器和景深，出射斜率符合薄透镜公式", () => {
+  const width = 880, h = 320;
+  for (const f of [100,120,135]) {
+    const model = optics({f,N:.5,U:100,C:20});
+    const svg = {clientWidth:width, clientHeight:h}, ruler = {};
+    drawDiagram(svg,ruler,model,true,true);
+    assert.doesNotMatch(svg.innerHTML, /NaN|Infinity|传感器|景深|<polygon/);
+    assert.match(svg.innerHTML, />物点</);
+    assert.equal((ruler.innerHTML.match(/ 9l-4/g)||[]).length,1);
+    assert.match(ruler.innerHTML, />−\d+</);
+    const rays = [...svg.innerHTML.matchAll(/M([\d.]+) ([\d.]+) L880 ([\d.]+)" fill="none" stroke="#e34034"/g)];
+    assert.equal(rays.length,2);
+    const scale = width * .29 / f;
+    for (const [,start,y,end] of rays) {
+      const ratio = (end-h/2)/(y-h/2);
+      const z = (width-start)/scale;
+      assert.ok(Math.abs(ratio - (1-z/model.V)) < 1e-10);
+    }
+  }
+});
+
 test("两侧标尺分别匹配光路缩放，透镜归零，物方为正、像方为负", () => {
   const params = [
     {f:75,N:.5,U:200,C:20}, {f:50,N:1.8,U:2000,C:.03},

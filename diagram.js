@@ -31,7 +31,7 @@ function drawRuler(svg, lens, sides, mobile) {
         parts.push(`<text x="${x}" y="27">${label}</text>`);
       }
     }
-    parts.push(`<path d="M${side.x(side.dist)} 9l-4 -9h8Z" fill="#243d4b"/>`);
+    if (side.dist != null) parts.push(`<path d="M${side.x(side.dist)} 9l-4 -9h8Z" fill="#243d4b"/>`);
   }
   parts.push(`<path d="M${lens} 0v12" stroke="#08796f" stroke-width="2"/>
     <text x="${lens}" y="27" fill="#08665e" font-weight="700">0</text>
@@ -54,6 +54,70 @@ function drawDiagram(svg, ruler, model, guides, labels) {
   const lens = w * .62;
   const height = mid - (mobile ? 36 : 40);
   const thickness = Math.min(w * .029, height * .15);
+  const parts = [];
+  const ink = "#243d4b", sub = "#546b78", pink = "#b43252", teal = "#116e71";
+  const ray = "#e34034";
+  const line = (a,b,c,d,color,width=1,dash="",opacity=1) =>
+    parts.push(`<path d="M${a} ${b} L${c} ${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash || 'none'}" stroke-opacity="${opacity}"/>`);
+  function text(x,y,str,color=sub,font=size,weight=500) {
+    parts.push(`<text x="${x}" y="${y}" fill="${color}" font-size="${font}" font-weight="${weight}">${str}</text>`);
+  }
+  function drawLens() {
+    const top = mid-height, bottom = mid+height;
+    parts.push(`<defs>
+      <linearGradient id="glass">
+        <stop stop-color="#7fcfd3"/><stop offset=".18" stop-color="#d5f3f4"/>
+        <stop offset=".53" stop-color="#b1e3e8"/><stop offset=".87" stop-color="#88cbd3"/>
+        <stop offset="1" stop-color="#5cabbc"/>
+      </linearGradient>
+      </defs>
+      <path d="M${lens} ${top} Q${lens-thickness*2} ${mid} ${lens} ${bottom} Q${lens+thickness*2} ${mid} ${lens} ${top}Z"
+        fill="url(#glass)" fill-opacity=".77" stroke="#277f8d" stroke-width="1.7"/>
+      <path d="M${lens} ${top}V${bottom}" stroke="#43939d" stroke-dasharray="3 4" opacity=".7"/>`);
+  }
+  function drawStops(stop) {
+    for (const dir of [-1,1]) {
+      const half = thickness + (mobile ? 4 : 8);
+      line(lens-half,mid+dir*stop,lens+half,mid+dir*stop,"#6351b3",mobile ? 3 : 4);
+    }
+  }
+  function drawCaptions() {
+    if (!labels) return;
+    text(mobile ? 34 : 57,21,"物方空间",sub);
+    text(w-(mobile ? 34 : 57),21,"像方空间",sub);
+    text(lens,21,"薄透镜",teal,size,600);
+  }
+
+  // 没有有限实像时，追迹轴上物点发出的两条边缘光线，不画虚构的传感器。
+  if (model.focus !== "real") {
+    const scale = w * .29 / f;
+    const object = lens - U * scale;
+    const stop = height * .60 * A / Math.max(200, A);
+    const z = (w - lens) / scale;
+    line(0,mid,w,mid,"#788b96",1.1);
+    drawLens();
+    for (const dir of [-1,1]) {
+      const y = dir * stop;
+      line(object,mid,lens,mid+y,ray,2,"",.60);
+      // 过透镜后光线的斜率为 y(1/U − 1/f)；前焦面上的物点对应零斜率。
+      line(lens,mid+y,w,mid+y*(1+z*(1/U-1/f)),ray,2,"",.60);
+      const focusX = lens + dir*f*scale;
+      if (guides) line(focusX,mid-height*.65,focusX,mid+height*.65,"#748692",1,"3 4");
+      parts.push(`<circle cx="${focusX}" cy="${mid}" r="2.7" fill="${ink}"/>`);
+      if (labels) text(focusX,mid+18,dir < 0 ? "F" : "F′",ink,size+1);
+    }
+    drawStops(stop);
+    parts.push(`<circle cx="${object}" cy="${mid}" r="4" fill="${teal}"/>`);
+    if (labels) text(object,mid-22,"物点",ink,size,600);
+    drawCaptions();
+    svg.innerHTML = parts.join("");
+    drawRuler(ruler, lens, [
+      { sign:-1, scale, end:lens, dist:U, x:d => lens - d*scale },
+      { sign:1, scale, end:w-lens, x:d => lens + d*scale }
+    ], mobile);
+    return;
+  }
+
   const sy = height * 1.62 / Math.max(200, A, objectBar, C);
   const stop = A * sy / 2;
   // 尽可能共用横向标尺。物距和像距悬殊时，给较短的一侧留出可辨认的空间。
@@ -63,14 +127,6 @@ function drawDiagram(svg, ruler, model, guides, labels) {
   const sx = Math.max(scale, minObject);
   const ix = Math.max(scale, minImage);
   const unequal = Math.abs(sx - ix) > 1e-8;
-  const parts = [];
-  const ink = "#243d4b", sub = "#546b78", pink = "#b43252", teal = "#116e71";
-  const ray = "#e34034";
-  const line = (a,b,c,d,color,width=1,dash="",opacity=1) =>
-    parts.push(`<path d="M${a} ${b} L${c} ${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash || 'none'}" stroke-opacity="${opacity}"/>`);
-  function text(x,y,str,color=sub,font=size,weight=500) {
-    parts.push(`<text x="${x}" y="${y}" fill="${color}" font-size="${font}" font-weight="${weight}">${str}</text>`);
-  }
   const sides = [
     { sign:-1, scale:sx, end:lens, dist:U, bar:objectBar, start:near, limit:far,
       title:"对焦平面", region:"景深", span:depth, focus:"F" },
@@ -100,17 +156,7 @@ function drawDiagram(svg, ruler, model, guides, labels) {
     }
   }
 
-  const top = mid-height, bottom = mid+height;
-  parts.push(`<defs>
-    <linearGradient id="glass">
-      <stop stop-color="#7fcfd3"/><stop offset=".18" stop-color="#d5f3f4"/>
-      <stop offset=".53" stop-color="#b1e3e8"/><stop offset=".87" stop-color="#88cbd3"/>
-      <stop offset="1" stop-color="#5cabbc"/>
-    </linearGradient>
-    </defs>
-    <path d="M${lens} ${top} Q${lens-thickness*2} ${mid} ${lens} ${bottom} Q${lens+thickness*2} ${mid} ${lens} ${top}Z"
-      fill="url(#glass)" fill-opacity=".77" stroke="#277f8d" stroke-width="1.7"/>
-    <path d="M${lens} ${top}V${bottom}" stroke="#43939d" stroke-dasharray="3 4" opacity=".7"/>`);
+  drawLens();
 
   for (const { x, dist, b, z } of sides) {
     for (const dir of [-1,1]) {
@@ -121,10 +167,7 @@ function drawDiagram(svg, ruler, model, guides, labels) {
       }
     }
   }
-  for (const dir of [-1,1]) {
-    const half = thickness + (mobile ? 4 : 8);
-    line(lens-half,mid+dir*stop,lens+half,mid+dir*stop,"#6351b3",mobile ? 3 : 4);
-  }
+  drawStops(stop);
   for (const s of sides) {
     const x = s.x(s.dist), xf = s.x(f);
     const y = mid - s.b;
@@ -158,11 +201,7 @@ function drawDiagram(svg, ruler, model, guides, labels) {
       : Math.min(w-pad, Math.max(lens+pad, (a+b)/2));
     text(center,base+20,title,pink,size+1,600);
   }
-  if (labels) {
-    text(mobile ? 34 : 57,21,"物方空间",sub);
-    text(w-(mobile ? 34 : 57),21,"像方空间",sub);
-    text(lens,21,"薄透镜",teal,size,600);
-  }
+  drawCaptions();
   if (unequal) text(w*.34,21,mobile ? "分侧缩放" : "物像两侧横向比例不同",sub,size-1);
   svg.innerHTML = parts.join("");
   drawRuler(ruler, lens, sides, mobile);

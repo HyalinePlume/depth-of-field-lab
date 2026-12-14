@@ -52,17 +52,18 @@
         <div class="section-head">
           <h2 id="controls-title">镜头参数</h2>
           <div class="alert-wrap" hidden>
-            <button id="alert" aria-expanded="false" aria-controls="advice" aria-label="数据趋于极端，公式已不能近似准确，查看调节建议">
+            <button id="alert" aria-expanded="false" aria-controls="advice" aria-label="传感器无法对焦，查看调节建议">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.7-3Z"/><path d="M12 9v5m0 3h.01"/></svg>
-              <span class="full-alert">数据趋于极端，公式已不能近似准确</span>
-              <span class="short-alert">近似失准</span>
+              <span class="full-alert">传感器无法对焦</span>
+              <span class="short-alert">无法对焦</span>
               <svg aria-hidden="true" class="caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div id="advice" hidden>
-              <strong>数据趋于极端，公式已不能近似准确</strong>
+              <strong>无法在有限距离成实像</strong>
               <p id="cause"></p>
+              <p>任选一种方法，将滑钮移到绿色区间。</p>
               <ul id="tips"></ul>
-              <p>任选一条滑杆，调到纯绿色段即可。若只有渐变，先往绿色一侧调，再看其他滑杆。</p>
+              <p>光圈值和容许弥散圆不改变成像位置。</p>
             </div>
           </div>
           <select id="preset" aria-label="实验预设">
@@ -83,7 +84,7 @@
         </div>
         <div class="comparison" aria-live="polite" aria-atomic="true">
           <div>精确景深<strong id="depth"></strong></div>
-          <div>近似景深<strong id="estimate"></strong></div>
+          <div><span id="estimate-label">近似景深</span><strong id="estimate"></strong></div>
           <div class="fraction" aria-label="近似景深公式">
             <span data-tex="\displaystyle \frac{2NCU^2}{f^2}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mfrac><mrow><mn>2</mn><mi>N</mi><mi>C</mi><msup><mi>U</mi><mn>2</mn></msup></mrow><msup><mi>f</mi><mn>2</mn></msup></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \frac{2NCU^2}{f^2}</annotation></semantics></math></span>
           </div>
@@ -124,15 +125,15 @@
       </ul>
       <p>纵横方向可用不同的比例，物像两侧比例不同时会在图上注明。箭头表示范围超出画面，∞ 才表示无穷远。</p>
       <h3>为什么滑杆变红？</h3>
-      <p>四个参数共同决定近似公式的误差。相对误差超过 5% 或景深为无穷大时，点击“镜头参数”旁的提示，查看误差和调节建议。</p>
+      <p>本实验用一片理想会聚薄透镜，传感器可放在透镜后方任意有限距离。只有对焦距离 U 小于或等于焦距 f 时，滑杆才会变红。点击“镜头参数”旁的提示可查看建议。</p>
       <ul>
-        <li><strong>纯绿色段</strong>表示保持另外三个参数不变，只调这条滑杆就能把误差降到 5% 以内。比如在默认设置下，把焦距调到 53 mm。</li>
-        <li><strong>红绿渐变</strong>表示单独调这条滑杆仍会超差。朝绿色一侧拖动可减小误差。景深为无穷大时，这个方向能让物距与超焦距之比减小，向有限景深靠近。</li>
-        <li><strong>整条红色</strong>表示已到可改善的端点，请换另一条滑杆。</li>
+        <li>把焦距和对焦距离都设为 100 mm。此时物点在前焦面上，出射光平行。再把焦距增至 120 mm，出射光发散，形成虚像。两种情况下，图中只标出物点，不画传感器和景深。</li>
+        <li>将焦距或对焦距离的滑钮移入<strong>绿色区间</strong>，使对焦距离大于焦距，即可重新成实像。光圈值和容许弥散圆不影响像距，两条滑杆会保持全红。</li>
+        <li>对焦到超焦距时，传感器仍能对焦。此时无穷远的物点也足够清晰，景深显示为 ∞。近似式的误差大小不影响对焦判定。</li>
       </ul>
       <h3>滑杆的范围与刻度</h3>
-      <p>焦距为 20–135 mm，光圈值为 0.5–16，对焦距离为 100–10,000 mm，容许弥散圆直径为 0.005–60 mm。为保证实像对焦，对焦距离至少比焦距大 1 mm。大弥散圆仅用于展示几何关系。</p>
-      <p>滑杆使用分段对数刻度。若误差在 5% 以内的区间太窄，会将其放大到行程的 56%。拖动时当前轴刻度固定，其他轴随之更新。方向键可微调，按住 Shift 可调节十倍步长。</p>
+      <p>焦距为 20–135 mm，光圈值为 0.5–16，对焦距离为 100–10,000 mm，容许弥散圆直径为 0.005–60 mm。大弥散圆仅用于展示几何关系。</p>
+      <p>滑杆使用固定对数刻度。方向键可微调，按住 Shift 可调节十倍步长。数值框支持小数。</p>
     </article>
     <article id="equations" hidden>
       <h3>薄透镜成像</h3>
@@ -167,7 +168,7 @@
       <div class="equation">
         <span data-tex="\displaystyle \varepsilon=\frac{D_{\mathrm{approx}}-D}{D}=\frac{f-Uq^2}{U-f}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>ε</mi><mo>=</mo><mfrac><mrow><msub><mi>D</mi><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">x</mi></mrow></msub><mo>−</mo><mi>D</mi></mrow><mi>D</mi></mfrac><mo>=</mo><mfrac><mrow><mi>f</mi><mo>−</mo><mi>U</mi><msup><mi>q</mi><mn>2</mn></msup></mrow><mrow><mi>U</mi><mo>−</mo><mi>f</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \varepsilon=\frac{D_{\mathrm{approx}}-D}{D}=\frac{f-Uq^2}{U-f}</annotation></semantics></math></span>
       </div>
-      <p>正值代表高估，负值代表低估。误差绝对值超过 5% 时，四条滑杆一起变红。5% 是本实验选取的容差。景深无限大或无法对焦成实像时，近似公式不适用，直接提示。</p>
+      <p>正值代表高估，负值代表低估。近似误差只影响估算精度。远界为无穷远时，“近似式代入值”仅供比较，景深以薄透镜模型给出的 ∞ 为准。</p>
       <p>第 62 页截图给出的默认景深为 73 mm。代入第 61 页公式，近界为 163.64 mm，远界为 257.14 mm，景深约 93.51 mm。本图使用后者，近似值为 142.22 mm。</p>
       <h3>像方范围与适用条件</h3>
       <p>固定传感器，弥散圆直径小于孔径时，像方实会聚点距透镜的范围为</p>
@@ -175,7 +176,7 @@
         <span data-tex="\displaystyle \frac{V}{1+C/A}\le v\le\frac{V}{1-C/A}"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mfrac><mi>V</mi><mrow><mn>1</mn><mo>+</mo><mi>C</mi><mi mathvariant="normal">/</mi><mi>A</mi></mrow></mfrac><mo>≤</mo><mi>v</mi><mo>≤</mo><mfrac><mi>V</mi><mrow><mn>1</mn><mo>−</mo><mi>C</mi><mi mathvariant="normal">/</mi><mi>A</mi></mrow></mfrac></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle \frac{V}{1+C/A}\le v\le\frac{V}{1-C/A}</annotation></semantics></math></span>
       </div>
       <p>当 C 大于或等于 A，右端无上界，物方近界可进入焦距以内，此时也按传感器上的几何光斑判定。这里的像方范围与固定物体、移动传感器的容差不同。</p>
-      <p>模型假定理想薄透镜和圆形光圈，忽略衍射、像差和瞳孔倍率变化。极端参数仅作几何演示。</p>
+      <p>这里的“精确景深”指薄透镜模型内的计算值。模型假定圆形光圈，忽略衍射、像差、瞳孔倍率变化和真实镜头的对焦行程限制。</p>
     </article>
   </dialog>
 </body>

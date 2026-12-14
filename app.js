@@ -25,7 +25,6 @@ function readCustom() {
         const [min, max] = limits[key];
         result[key] = Math.min(max, Math.max(min, saved[key]));
       }
-      result.U = Math.max(result.U, result.f + 1);
       return result;
     }
   } catch { /* 隐私模式或缓存损坏时仍可在本页使用自定义预设。 */ }
@@ -63,28 +62,22 @@ document.addEventListener("focusin", e => {
   if (!e.target.closest(".alert-wrap")) setAdvice(false);
 });
 
-function updateAlert({ extreme, reason, error }) {
+function updateAlert(extreme) {
   document.querySelector(".parameters").classList.toggle("extreme", extreme);
   get("alert").parentElement.hidden = !extreme;
+  const warning = get("warning");
+  warning.hidden = !extreme;
+  warning.textContent = "";
   if (!extreme) return setAdvice(false);
-  get("tips").replaceChildren(...fields.map(field => {
+  warning.textContent = model.focus === "parallel"
+    ? "物点在前焦面上，出射光平行。"
+    : "物点在焦距以内，出射光发散，形成虚像。";
+  get("cause").textContent = warning.textContent + "透镜后方没有能让传感器对焦的位置。";
+  get("tips").replaceChildren(...fields.filter(field => field.axis.boundary !== null).map(field => {
     const item = document.createElement("li");
-    item.textContent = field.title + "　" + field.hint;
+    item.textContent = field.hint;
     return item;
   }));
-  const cause = get("cause");
-  if (reason === "no-image") {
-    cause.textContent = "对焦距离 U 必须大于焦距 f，当前无法在有限距离成实像。";
-  } else if (reason === "infinite") {
-    cause.textContent = "对焦距离已达到或超过超焦距。远界为无穷远，有限近似值不适用。";
-  } else {
-    const pct = Math.abs(error) * 100;
-    const amount = pct > 1e5 ? pct.toExponential(2) : pct.toFixed(2);
-    const explanation = error > 0
-      ? "对焦距离 U 相对焦距 f 偏短，近似值偏高"
-      : "远界外移，可减小光圈值 N 或弥散圆 C。近似值偏低";
-    cause.textContent = explanation + "约 " + amount + "%（容差 " + ERROR_LIMIT * 100 + "%）。";
-  }
 }
 
 // 轨道覆盖输入框全宽，滑钮中心的行程两端各少 8 px。
@@ -92,47 +85,28 @@ function trackPoint(p) {
   return "calc(" + p * 100 + "% + " + (8 - 16 * p) + "px)";
 }
 
-function displayRange(axis, key, value) {
-  const { min, max, direction, low, high } = axis;
-  const unit = key === "N" ? "" : " mm";
-  if (direction) {
-    const end = direction < 0 ? min : max;
-    if (value === end) return direction < 0 ? "已到下限，请调其他参数" : "已到上限，请调其他参数";
-    return (direction < 0 ? "减小" : "增大") + "可改善，单独调节仍会超差";
-  }
-  // 区间文字向内取整，复制端点到数值框也能进入容差范围。
-  let digits = key === "U" ? 0 : key === "C" ? 3 : 2;
-  while (digits < 12) {
-    const k = 10 ** digits;
-    const a = Math.ceil(low * k) / k, b = Math.floor(high * k) / k;
-    if (a < b && a >= low && b <= high && b - a >= (high - low) * .9) return a + " – " + b + unit;
-    digits++;
-  }
-  return low + " – " + high + unit;
+function focusHint(key, axis) {
+  if (axis.boundary === null) return "调节这一项不改变成像位置";
+  return key === "f"
+    ? "缩短焦距，使其小于 " + axis.threshold + " mm"
+    : "增大对焦距离，使其大于 " + axis.threshold + " mm";
 }
 
-function paintTrack(slider, axis, value, extreme) {
-  const at = trackPoint(axis.position(value));
-  slider.style.setProperty("--fill", at);
+function paintTrack(slider, axis, key, value, extreme) {
+  slider.style.setProperty("--fill", trackPoint(axis.position(value)));
   if (!extreme) {
     slider.style.removeProperty("--track");
     return;
   }
+  // 光圈和弥散圆没有能改善成像位置的方向，整条标红。
   const red = "#dc6662", green = "#08796f";
-  const { direction, from, to } = axis;
-  let stops;
-  if (!direction) {
-    const a = from === 0 ? "0%" : trackPoint(from);
-    const b = to === 1 ? "100%" : trackPoint(to);
-    stops = [red + " " + a, green + " " + a, green + " " + b, red + " " + b];
-  } else if (direction < 0 && value > axis.min) {
-    stops = [green + " 0%", red + " " + at];
-  } else if (direction > 0 && value < axis.max) {
-    stops = [red + " " + at, green + " 100%"];
-  } else {
-    stops = [red, red];
+  if (axis.boundary === null) {
+    slider.style.setProperty("--track", red);
+    return;
   }
-  slider.style.setProperty("--track", "linear-gradient(to right, " + stops.join(", ") + ")");
+  const cut = trackPoint(axis.boundary);
+  const [left, right] = key === "f" ? [green, red] : [red, green];
+  slider.style.setProperty("--track", `linear-gradient(to right, ${left} ${cut}, ${right} ${cut})`);
 }
 
 function measurement(value, rich=false) {
@@ -149,21 +123,20 @@ function draw() {
 }
 
 function render() {
-  model = state.U > state.f ? calculateOptics(state) : null;
-  const verdict = assessApproximation(model);
-  fields.forEach(field => field.sync(verdict.extreme));
-  updateAlert(verdict);
-  const warning = get("warning");
-  warning.hidden = !!model;
-  warning.textContent = model ? "" : state.U === state.f
-    ? "物体在前焦面上，出射光平行。请把对焦距离调到焦距以上。"
-    : "对焦距离小于焦距，传感器无法对焦成实像。请增大对焦距离或减小焦距。";
+  model = calculateOptics(state);
+  const extreme = model.focus !== "real";
+  fields.forEach(field => field.sync(extreme));
+  updateAlert(extreme);
+  const infinite = model.far === Infinity;
+  get("estimate-label").textContent = infinite ? "近似式代入值" : "近似景深";
+  get("estimate").parentElement.title = infinite
+    ? "远界已达无穷远。此处仅展示代入近似式的结果，景深为无穷大。" : "";
   for (const id of ["depth","estimate","near","far","H"]) {
     get(id).innerHTML = measurement(model?.[id], true);
   }
-  get("diagram").setAttribute("aria-label", model
+  get("diagram").setAttribute("aria-label", !extreme
     ? `薄透镜光路。对焦距离 ${state.U} mm，像距 ${measurement(model.V)}，景深 ${measurement(model.depth)}，像方焦深 ${measurement(model.imageRight - model.imageLeft)}。`
-    : warning.textContent);
+    : get("cause").textContent);
   draw();
 }
 
@@ -173,7 +146,6 @@ for (const field of fields) {
   row.className = "param";
   const fNumber = key === "N";
   const unit = fNumber ? "f/" : "mm";
-  let axis;
   row.innerHTML = `
     <label for="slider-${key}"><i>${key}</i>${title}</label>
     <input type="range" id="slider-${key}" min="0" max="10000" step="1">
@@ -191,14 +163,14 @@ for (const field of fields) {
 
   field.sync = extreme => {
     const n = state[key];
-    axis = parameterScale(key, state);
+    const axis = field.axis = parameterScale(key, state);
     input.min = axis.min;
     input.max = axis.max;
     input.title = axis.min + " – " + axis.max + (fNumber ? "" : " mm");
     slider.value = axis.position(n) * slider.max;
-    paintTrack(slider, axis, n, extreme);
-    field.hint = displayRange(axis, key, n);
-    slider.title = (axis.direction ? "" : "误差在 5% 以内的范围为 ") + field.hint;
+    paintTrack(slider, axis, key, n, extreme);
+    field.hint = focusHint(key, axis);
+    slider.title = extreme ? field.hint : input.title;
     slider.setAttribute("aria-valuetext", (fNumber ? "f/" + n : n + " 毫米") + "。" + slider.title);
     input.value = n;
     if (fNumber) input.style.width = Math.max(String(n).length, 3) + "ch";
@@ -217,13 +189,14 @@ for (const field of fields) {
     render();
   }
   slider.addEventListener("input", () => {
-    change(axis.valueAt(slider.valueAsNumber / slider.max));
+    change(field.axis.valueAt(slider.valueAsNumber / slider.max));
   });
   slider.addEventListener("keydown", event => {
     const sign = { ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1 }[event.key];
     if (!sign) return;
     event.preventDefault();
     const n = state[key] + sign * field.step * (event.shiftKey ? 10 : 1);
+    const axis = field.axis;
     change(Math.min(axis.max, Math.max(axis.min, Number(n.toFixed(6)))));
   });
   row.querySelector(".field").addEventListener("click", () => input.focus());
@@ -237,14 +210,14 @@ for (const field of fields) {
   input.addEventListener("blur", () => {
     const value = input.valueAsNumber;
     if (!Number.isFinite(value) || !input.validity.valid) {
-      field.sync(assessApproximation(model).extreme);
+      field.sync(model.focus !== "real");
       get("feedback").textContent = `${title}超出范围（${input.title}），已恢复原值。`;
       return;
     }
     change(value);
   });
   input.addEventListener("keydown", event => {
-    if (event.key === "Escape") field.sync(assessApproximation(model).extreme);
+    if (event.key === "Escape") field.sync(model.focus !== "real");
     if (event.key === "Enter" || event.key === "Escape") input.blur();
   });
 }
