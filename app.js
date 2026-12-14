@@ -8,19 +8,25 @@ const presets = {
   photo:    { f:50, N:1.8, U:2000, C:0.03 }
 };
 const fields = [
-  { key:"f", title:"焦距", min:20, max:250 },
-  { key:"N", title:"光圈值", min:0.25, max:32 },
-  { key:"U", title:"对焦距离", min:0, max:100000, span:600 },
-  { key:"C", title:"容许弥散圆", min:0, max:100 }
+  { key:"f", title:"焦距", step:.1 },
+  { key:"N", title:"光圈值", step:.01 },
+  { key:"U", title:"对焦距离", step:1 },
+  { key:"C", title:"容许弥散圆", step:.001 }
 ];
 let state, model;
 const storageKey = "depth-of-field-lab.custom.v1";
 function readCustom() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (fields.every(({ key, min, max }) =>
-      Number.isFinite(saved?.[key]) && saved[key] >= min && saved[key] <= max)) {
-      return Object.fromEntries(fields.map(({ key }) => [key, saved[key]]));
+    if (fields.every(({ key }) => Number.isFinite(saved?.[key]))) {
+      // 旧版保存的参数可能超出新范围。仅调整加载时的副本，用户编辑前保留原记录。
+      const result = {};
+      for (const { key } of fields) {
+        const [min, max] = limits[key];
+        result[key] = Math.min(max, Math.max(min, saved[key]));
+      }
+      result.U = Math.max(result.U, result.f + 1);
+      return result;
     }
   } catch { /* 隐私模式或缓存损坏时仍可在本页使用自定义预设。 */ }
   return { ...presets.original };
@@ -34,11 +40,38 @@ function saveCustom() {
   } catch { /* 浏览器禁用本地存储时，保留内存副本。 */ }
 }
 
-function updateAlert() {
-  const { extreme, reason, error } = assessApproximation(model);
+function setAdvice(open) {
+  const advice = get("advice");
+  advice.hidden = !open;
+  get("alert").setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  const button = get("alert").getBoundingClientRect();
+  const panel = document.querySelector(".parameters").getBoundingClientRect();
+  const above = button.top - 14, below = window.innerHeight - button.bottom - 14;
+  const up = above > below;
+  advice.style.maxHeight = Math.max(120, above, below) + "px";
+  advice.style.top = up ? "auto" : button.bottom - panel.top + 6 + "px";
+  advice.style.bottom = up ? panel.bottom - button.top + 6 + "px" : "auto";
+  advice.scrollTop = 0;
+}
+window.addEventListener("resize", () => setAdvice(false));
+get("alert").addEventListener("click", () => setAdvice(get("advice").hidden));
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest(".alert-wrap")) setAdvice(false);
+});
+document.addEventListener("focusin", e => {
+  if (!e.target.closest(".alert-wrap")) setAdvice(false);
+});
+
+function updateAlert({ extreme, reason, error }) {
   document.querySelector(".parameters").classList.toggle("extreme", extreme);
-  get("alert").hidden = !extreme;
-  if (!extreme) return;
+  get("alert").parentElement.hidden = !extreme;
+  if (!extreme) return setAdvice(false);
+  get("tips").replaceChildren(...fields.map(field => {
+    const item = document.createElement("li");
+    item.textContent = field.title + "　" + field.hint;
+    return item;
+  }));
   const cause = get("cause");
   if (reason === "no-image") {
     cause.textContent = "对焦距离 U 必须大于焦距 f，当前无法在有限距离成实像。";
@@ -52,6 +85,54 @@ function updateAlert() {
       : "远界外移，可减小光圈值 N 或弥散圆 C。近似值偏低";
     cause.textContent = explanation + "约 " + amount + "%（容差 " + ERROR_LIMIT * 100 + "%）。";
   }
+}
+
+// 轨道覆盖输入框全宽，滑钮中心的行程两端各少 8 px。
+function trackPoint(p) {
+  return "calc(" + p * 100 + "% + " + (8 - 16 * p) + "px)";
+}
+
+function displayRange(axis, key, value) {
+  const { min, max, direction, low, high } = axis;
+  const unit = key === "N" ? "" : " mm";
+  if (direction) {
+    const end = direction < 0 ? min : max;
+    if (value === end) return direction < 0 ? "已到下限，请调其他参数" : "已到上限，请调其他参数";
+    return (direction < 0 ? "减小" : "增大") + "可改善，单独调节仍会超差";
+  }
+  // 区间文字向内取整，复制端点到数值框也能进入容差范围。
+  let digits = key === "U" ? 0 : key === "C" ? 3 : 2;
+  while (digits < 12) {
+    const k = 10 ** digits;
+    const a = Math.ceil(low * k) / k, b = Math.floor(high * k) / k;
+    if (a < b && a >= low && b <= high && b - a >= (high - low) * .9) return a + " – " + b + unit;
+    digits++;
+  }
+  return low + " – " + high + unit;
+}
+
+function paintTrack(slider, axis, value, extreme) {
+  const at = trackPoint(axis.position(value));
+  slider.style.setProperty("--fill", at);
+  if (!extreme) {
+    slider.style.removeProperty("--track");
+    return;
+  }
+  const red = "#dc6662", green = "#08796f";
+  const { direction, from, to } = axis;
+  let stops;
+  if (!direction) {
+    const a = from === 0 ? "0%" : trackPoint(from);
+    const b = to === 1 ? "100%" : trackPoint(to);
+    stops = [red + " " + a, green + " " + a, green + " " + b, red + " " + b];
+  } else if (direction < 0 && value > axis.min) {
+    stops = [green + " 0%", red + " " + at];
+  } else if (direction > 0 && value < axis.max) {
+    stops = [red + " " + at, green + " 100%"];
+  } else {
+    stops = [red, red];
+  }
+  slider.style.setProperty("--track", "linear-gradient(to right, " + stops.join(", ") + ")");
 }
 
 function measurement(value, rich=false) {
@@ -69,7 +150,9 @@ function draw() {
 
 function render() {
   model = state.U > state.f ? calculateOptics(state) : null;
-  updateAlert();
+  const verdict = assessApproximation(model);
+  fields.forEach(field => field.sync(verdict.extreme));
+  updateAlert(verdict);
   const warning = get("warning");
   warning.hidden = !!model;
   warning.textContent = model ? "" : state.U === state.f
@@ -85,40 +168,45 @@ function render() {
 }
 
 for (const field of fields) {
-  const {key, title, min, max} = field;
+  const {key, title} = field;
   const row = document.createElement("div");
   row.className = "param";
-  const log = key === "N";
-  const unit = log ? "f/" : "mm";
+  const fNumber = key === "N";
+  const unit = fNumber ? "f/" : "mm";
+  let axis;
   row.innerHTML = `
     <label for="slider-${key}"><i>${key}</i>${title}</label>
-    <input type="range" id="slider-${key}" min="${log ? -2 : min}" max="${log ? 5 : field.span ?? max}" step="${log || key === "C" ? 0.01 : 1}">
+    <input type="range" id="slider-${key}" min="0" max="10000" step="1">
     <div class="field">
-      <input type="number" inputmode="decimal" aria-label="${title}数值${log ? "" : "（毫米）"}" min="${min}" max="${max}" step="any" title="${min} – ${max}${log ? "" : " mm"}">
+      <input type="number" inputmode="decimal" aria-label="${title}数值${fNumber ? "" : "（毫米）"}" step="any">
       <span aria-hidden="true">${unit}</span>
     </div>`;
   get("controls").append(row);
   const slider = row.querySelector("input[type=range]");
   const input = row.querySelector("input[type=number]");
-  if (log) {
+  if (fNumber) {
     row.querySelector(".field").classList.add("f-number");
     input.before(row.querySelector(".field span"));
   }
 
-  field.sync = () => {
+  field.sync = extreme => {
     const n = state[key];
-    if (key === "U") slider.max = field.span;
-    slider.value = log ? Math.log2(n) : n;
-    const pct = (slider.valueAsNumber - slider.min) / (slider.max - slider.min) * 100;
-    slider.style.setProperty("--fill", pct + "%");
-    slider.setAttribute("aria-valuetext", log ? "f/" + n : n + " 毫米");
+    axis = parameterScale(key, state);
+    input.min = axis.min;
+    input.max = axis.max;
+    input.title = axis.min + " – " + axis.max + (fNumber ? "" : " mm");
+    slider.value = axis.position(n) * slider.max;
+    paintTrack(slider, axis, n, extreme);
+    field.hint = displayRange(axis, key, n);
+    slider.title = (axis.direction ? "" : "误差在 5% 以内的范围为 ") + field.hint;
+    slider.setAttribute("aria-valuetext", (fNumber ? "f/" + n : n + " 毫米") + "。" + slider.title);
     input.value = n;
-    if (log) input.style.width = Math.max(String(n).length, 3) + "ch";
+    if (fNumber) input.style.width = Math.max(String(n).length, 3) + "ch";
     input.setAttribute("aria-invalid", "false");
   };
   function change(value) {
     if (state[key] === value) {
-      field.sync();
+      input.value = value;
       get("feedback").textContent = "";
       return;
     }
@@ -126,47 +214,45 @@ for (const field of fields) {
     get("feedback").textContent = "";
     get("preset").value = "custom";
     saveCustom();
-    field.sync();
     render();
   }
   slider.addEventListener("input", () => {
-    const v = slider.valueAsNumber;
-    change(log ? Number((2 ** v).toFixed(3)) : v);
+    change(axis.valueAt(slider.valueAsNumber / slider.max));
+  });
+  slider.addEventListener("keydown", event => {
+    const sign = { ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1 }[event.key];
+    if (!sign) return;
+    event.preventDefault();
+    const n = state[key] + sign * field.step * (event.shiftKey ? 10 : 1);
+    change(Math.min(axis.max, Math.max(axis.min, Number(n.toFixed(6)))));
   });
   row.querySelector(".field").addEventListener("click", () => input.focus());
   input.addEventListener("focus", () => input.select());
   input.addEventListener("input", () => {
-    if (log) input.style.width = Math.max(input.value.length, 3) + "ch";
+    if (fNumber) input.style.width = Math.max(input.value.length, 3) + "ch";
     const invalid = !Number.isFinite(input.valueAsNumber) || !input.validity.valid;
     input.setAttribute("aria-invalid", String(invalid));
-    get("feedback").textContent = invalid ? `${title}的范围为 ${min} 至 ${max}${log ? "" : " mm"}。` : "";
+    get("feedback").textContent = invalid ? `${title}的范围为 ${input.title}。` : "";
   });
   input.addEventListener("blur", () => {
     const value = input.valueAsNumber;
     if (!Number.isFinite(value) || !input.validity.valid) {
-      field.sync();
-      get("feedback").textContent = `${title}超出范围（${min} 至 ${max}），已恢复原值。`;
+      field.sync(assessApproximation(model).extreme);
+      get("feedback").textContent = `${title}超出范围（${input.title}），已恢复原值。`;
       return;
     }
-    if (key === "U" && value !== state.U) field.span = distanceSpan(value);
     change(value);
   });
   input.addEventListener("keydown", event => {
-    if (event.key === "Escape") field.sync();
+    if (event.key === "Escape") field.sync(assessApproximation(model).extreme);
     if (event.key === "Enter" || event.key === "Escape") input.blur();
   });
-}
-
-function distanceSpan(distance) {
-  return distance > 600 ? Math.min(100000, Math.ceil(distance / 500) * 1000) : 600;
 }
 
 function loadPreset(name) {
   state = { ...presets[name] };
   get("preset").value = name;
   get("feedback").textContent = "";
-  fields.find(f => f.key === "U").span = name === "photo" ? 5000 : distanceSpan(state.U);
-  fields.forEach(field => field.sync());
   render();
 }
 
@@ -205,6 +291,7 @@ dialog.addEventListener("click", e => {
   if (e.target === dialog && !dialog.matches(":hover")) dialog.close();
 });
 document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !get("advice").hidden) return setAdvice(false);
   if (e.key === "Escape" && !dialog.open && stage.classList.contains("expanded")) expand(false);
 });
 loadPreset("original");
